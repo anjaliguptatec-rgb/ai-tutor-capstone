@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Tutor — Ask a Question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --chalkboard: #1B3A2F;
+    --chalkboard-dark: #142B22;
+    --paper: #FBF7EE;
+    --paper-line: #E4DCC8;
+    --ink: #21322B;
+    --ink-soft: #55645C;
+    --amber: #E0982F;
+    --amber-dark: #B87418;
+    --sage: #CFDFC9;
+    --card-shadow: 0 1px 0 rgba(27,58,47,0.08);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0;
+    padding:0;
+    background: var(--chalkboard);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 32px 16px;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,0.03) 0, transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(255,255,255,0.03) 0, transparent 45%);
+  }
+
+  .app{
+    width:100%;
+    max-width: 780px;
+    background: var(--paper);
+    border-radius: 18px;
+    overflow:hidden;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04);
+  }
+
+  /* ---------- Header: chalkboard ---------- */
+  .board{
+    background: linear-gradient(180deg, var(--chalkboard) 0%, var(--chalkboard-dark) 100%);
+    padding: 28px 30px 22px;
+    position: relative;
+  }
+
+  .board::after{
+    content:"";
+    position:absolute;
+    left:0; right:0; bottom:0;
+    height:10px;
+    background: linear-gradient(90deg, #C9A25D, #E0982F 50%, #C9A25D);
+    opacity:0.85;
+  }
+
+  .board-eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin: 0 0 10px;
+  }
+
+  .board h1{
+    font-family:'Fraunces', serif;
+    font-weight: 600;
+    font-size: 30px;
+    color: #F3EFE3;
+    margin: 0 0 8px;
+    letter-spacing: 0.2px;
+  }
+
+  .board p{
+    font-family:'Inter', sans-serif;
+    font-size: 14px;
+    color: #B9C9C0;
+    margin: 0;
+    max-width: 480px;
+    line-height: 1.5;
+  }
+
+  .subjects{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .subject-chip{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--sage);
+    border: 1px solid rgba(207,223,201,0.35);
+    padding: 5px 10px;
+    border-radius: 100px;
+    background: rgba(255,255,255,0.03);
+  }
+
+  /* ---------- Chat area: ruled notebook paper ---------- */
+  .chat{
+    padding: 26px 30px;
+    min-height: 320px;
+    max-height: 440px;
+    overflow-y: auto;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 37px,
+      var(--paper-line) 38px
+    );
+    background-position: 0 8px;
+  }
+
+  .msg{
+    display:flex;
+    margin-bottom: 18px;
+    max-width: 88%;
+  }
+
+  .msg.tutor{ margin-right:auto; }
+  .msg.user{ margin-left:auto; flex-direction: row-reverse; }
+
+  .bubble{
+    font-size: 14.5px;
+    line-height: 1.55;
+    padding: 12px 15px;
+    border-radius: 3px 14px 14px 14px;
+    position: relative;
+  }
+
+  .msg.tutor .bubble{
+    background: #fff;
+    border: 1px solid rgba(27,58,47,0.10);
+    box-shadow: var(--card-shadow);
+    color: var(--ink);
+  }
+
+  .msg.tutor .bubble .tag{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber-dark);
+    margin-bottom: 5px;
+  }
+
+  .msg.user .bubble{
+    background: var(--chalkboard);
+    color: #F3EFE3;
+    border-radius: 14px 3px 14px 14px;
+  }
+
+  .msg.typing .bubble{
+    display:flex;
+    gap:4px;
+    align-items:center;
+    padding: 14px 16px;
+  }
+
+  .dot{
+    width:6px; height:6px;
+    border-radius:50%;
+    background: var(--ink-soft);
+    opacity:0.5;
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .dot:nth-child(2){ animation-delay: 0.15s; }
+  .dot:nth-child(3){ animation-delay: 0.3s; }
+  @keyframes blink{ 0%,80%,100%{ opacity:0.25; transform: translateY(0);} 40%{ opacity:0.9; transform: translateY(-2px);} }
+
+  /* ---------- Input row ---------- */
+  .composer{
+    display:flex;
+    gap: 10px;
+    padding: 16px 22px;
+    background: #fff;
+    border-top: 1px solid var(--paper-line);
+  }
+
+  .composer input{
+    flex:1;
+    border: 1px solid #DDD5C0;
+    background: var(--paper);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .composer input:focus{ border-color: var(--amber); }
+
+  .composer button{
+    font-family:'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    border: none;
+    background: var(--amber);
+    color: #2A1B04;
+    padding: 0 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .composer button:hover{ background: var(--amber-dark); color: #fff; }
+  .composer button:active{ transform: scale(0.97); }
+
+  .composer button:focus-visible,
+  .composer input:focus-visible{
+    outline: 2px solid var(--amber-dark);
+    outline-offset: 2px;
+  }
+
+  .footnote{
+    text-align:center;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: #8C9B92;
+    padding: 12px 20px 20px;
+    background: #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .dot{ animation: none; }
+  }
+
+  @media (max-width: 560px){
+    .board{ padding: 22px 20px 18px; }
+    .board h1{ font-size: 24px; }
+    .chat{ padding: 20px; }
+    .composer{ padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="board">
+    <p class="board-eyebrow">Capstone Project · Rule-Based System</p>
+    <h1>AI Tutor</h1>
+    <p>A study assistant that matches your question to a subject and explains the concept — no machine learning, just clear logic.</p>
+    <div class="subjects">
+      <span class="subject-chip">Math</span>
+      <span class="subject-chip">Science</span>
+      <span class="subject-chip">History</span>
+      <span class="subject-chip">Python</span>
+      <span class="subject-chip">AI &amp; ML</span>
+      <span class="subject-chip">Geography</span>
+    </div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="composer">
+    <input id="input" type="text" placeholder="Ask about math, science, history, python…" autocomplete="off" />
+    <button id="send">Ask</button>
+  </div>
+  <p class="footnote">RULE-BASED · NO EXTERNAL API · RUNS ENTIRELY IN YOUR BROWSER</p>
+</div>
+
+<script>
+  // ---------- Tutor knowledge base ----------
+  // Each topic: keywords to match + a subject tag + response text
+  const knowledgeBase = [
+    {
+      subject: "Math",
+      keywords: ["math", "algebra", "equation", "add", "subtract", "multiply", "divide", "geometry", "fraction"],
+      answer: "Math is about relationships between numbers and shapes. Example: to solve 2x + 4 = 10, subtract 4 from both sides to get 2x = 6, then divide by 2 to get x = 3. Try giving me a specific equation and I'll walk through the steps."
+    },
+    {
+      subject: "Science",
+      keywords: ["science", "physics", "chemistry", "biology", "photosynthesis", "gravity", "atom", "cell"],
+      answer: "Science explains how the natural world works through observation and testing. For example, photosynthesis is how plants turn sunlight, water, and carbon dioxide into energy and oxygen. Ask about a specific topic like physics, chemistry, or biology for more detail."
+    },
+    {
+      subject: "History",
+      keywords: ["history", "war", "independence", "revolution", "ancient", "empire", "century"],
+      answer: "History is the study of past events and how they shaped the present. I can help explain timelines, causes, and effects of major events — try asking about a specific period or event."
+    },
+    {
+      subject: "Python",
+      keywords: ["python", "code", "programming", "loop", "function", "variable", "list", "syntax"],
+      answer: "Python is a beginner-friendly programming language known for readable syntax. For example, a loop like `for i in range(5): print(i)` prints 0 through 4. Ask about variables, loops, functions, or data structures for more."
+    },
+    {
+      subject: "AI & ML",
+      keywords: ["ai", "artificial intelligence", "machine learning", "neural network", "model", "nlp"],
+      answer: "AI is the broader idea of machines performing tasks that normally need human intelligence. Machine Learning is one approach — training a model on data so it improves at a task over time. This tutor, by contrast, uses fixed rules rather than learning from data."
+    },
+    {
+      subject: "Geography",
+      keywords: ["geography", "continent", "country", "capital", "river", "mountain", "climate"],
+      answer: "Geography studies places, landscapes, and the relationships between people and their environments. Ask me about a continent, country, or physical feature to go deeper."
+    },
+    {
+      subject: "Greeting",
+      keywords: ["hello", "hi", "hey", "good morning", "good evening"],
+      answer: "Hello! I'm your AI Tutor. Ask me a question about math, science, history, Python, AI, or geography, and I'll do my best to explain it."
+    },
+    {
+      subject: "About",
+      keywords: ["who are you", "what are you", "how do you work"],
+      answer: "I'm a rule-based AI Tutor — I match keywords in your question to a subject and return a prepared explanation. I don't use machine learning, so my answers come from a fixed set of rules rather than training data."
+    }
+  ];
+
+  const fallback = "I don't have a rule for that one yet. Try asking about math, science, history, Python, AI, or geography — or use a keyword from one of those subjects.";
+
+  function getResponse(question){
+    const q = question.toLowerCase();
+    for(const topic of knowledgeBase){
+      if(topic.keywords.some(k => q.includes(k))){
+        return { subject: topic.subject, text: topic.answer };
+      }
+    }
+    return { subject: "General", text: fallback };
+  }
+
+  // ---------- Chat UI wiring ----------
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+
+  function addMessage(role, html, tag){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if(tag){
+      const tagEl = document.createElement('span');
+      tagEl.className = 'tag';
+      tagEl.textContent = tag;
+      bubble.appendChild(tagEl);
+    }
+    const textNode = document.createElement('span');
+    textNode.textContent = html;
+    bubble.appendChild(textNode);
+    wrap.appendChild(bubble);
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return wrap;
+  }
+
+  function showTyping(){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg tutor typing';
+    wrap.innerHTML = '<div class="bubble"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return wrap;
+  }
+
+  function handleSend(){
+    const value = inputEl.value.trim();
+    if(!value) return;
+    addMessage('user', value);
+    inputEl.value = '';
+    inputEl.focus();
+
+    const typingEl = showTyping();
+    setTimeout(() => {
+      typingEl.remove();
+      const { subject, text } = getResponse(value);
+      addMessage('tutor', text, subject);
+    }, 450);
+  }
+
+  sendBtn.addEventListener('click', handleSend);
+  inputEl.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') handleSend();
+  });
+
+  // Opening message
+  addMessage('tutor', "Hi, I'm your AI Tutor. Ask me something about math, science, history, Python, AI, or geography — try \"explain photosynthesis\" or \"what is a loop in python\".", "Greeting");
+</script>
+
+</body>
+</html>
